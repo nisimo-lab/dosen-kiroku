@@ -121,7 +121,11 @@ function tick(force) {
     lastShown = s;
     $('#clockDisp').textContent = fmtHMS(t);
     if (document.activeElement !== $('#clockSet') ) $('#clockSet').value = fmtHMS(t);
-    if (UI.mode === 'record' && !G) { renderDyn(); syncDock(); }
+    if (UI.mode === 'record' && !G) {
+      renderDyn(); syncDock();
+      const e = selEnt(), fut = !!(e && e.pts.length && lastIdx(e.pts, t) < 0);
+      if (fut !== !!UI._selFuture) { UI._selFuture = fut; if (e) UI.sel.pid = fut ? null : curPid(e); updateSelBox(); }
+    }
   }
 }
 setInterval(tick, 100);
@@ -413,7 +417,13 @@ function addPoint(e, t, x, y) {
 function placeEntity(x, y) {
   const T = r1(clockT());
   let no = UI.newNo;
-  if (P.entities.some(e => e.no === no)) no = nextNo(UI.kindNew, no);
+  const ex = P.entities.find(e => e.no === no);
+  if (ex) { // すでにある番号：その人の「いまの時刻」の位置として記録する（時刻をさかのぼった入力にも使える）
+    mutate(() => { const pt = addPoint(ex, T, f2(x), f2(y)); UI.sel = { eid: ex.id, pid: pt.id }; });
+    UI.place = false; updateHint();
+    UI.newNo = nextNo(UI.kindNew, 1); $('#newNo').value = UI.newNo;
+    return toast(`${entLabel(ex)} の ${fmtHMS(T)} の位置を記録しました`);
+  }
   mutate(() => {
     const kind = UI.kindNew, nT = P.entities.filter(q => q.kind === 'teacher').length;
     const e = {
@@ -449,6 +459,11 @@ function updateSelBox() {
     UI.selKid = null;
   }
   if (!e) { box.hidden = true; return; }
+  if (UI.mode === 'record' && e.pts.length && lastIdx(e.pts, clock.t) < 0) {
+    box.hidden = false;
+    box.innerHTML = `<b>${esc(entLabel(e))}</b> <span class="info">いまの時刻（${fmtHMS(clock.t)}）より前の位置の記録はありません（最初の記録 ${fmtHMS(e.pts[0].t)}）。点線の丸をドラッグすると、いまの時刻の位置として記録します</span> <button id="sbHere" title="最初の記録と同じ場所に、いまの時刻の位置を記録します">同じ場所でいまの時刻を記録</button> <button id="sbX" title="選択解除">×</button>`;
+    return;
+  }
   const p = e.pts.find(x => x.id === UI.sel.pid);
   box.hidden = false;
   box.innerHTML = `<b>${esc(entLabel(e))}</b>` +
@@ -480,6 +495,11 @@ $('#selBox').addEventListener('click', ev => {
     return;
   }
   if (ev.target.id === 'sbX') { UI.sel = { eid: null, pid: null }; UI.selKid = null; selectionChanged(); }
+  if (ev.target.id === 'sbHere' && e && e.pts.length) {
+    const T = r1(clockT()), p0 = e.pts[0];
+    mutate(() => { const pt = addPoint(e, T, p0.x, p0.y); UI.sel = { eid: e.id, pid: pt.id }; });
+    toast(`${entLabel(e)} の ${fmtHMS(T)} の位置を記録しました`);
+  }
   if (ev.target.id === 'sbDel' && e) {
     mutate(() => { e.pts = e.pts.filter(x => x.id !== UI.sel.pid); UI.sel.pid = curPid(e); });
     toast('位置の記録を1点削除しました（Ctrl+Zで戻せます）');

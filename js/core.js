@@ -292,7 +292,7 @@ function areasMarkup(P, o) {
   return s;
 }
 
-function circleMarkup(P, e, p, cur, o, g) {
+function circleMarkup(P, e, p, cur, o, g, future) {
   const teacher = e.kind === 'teacher';
   const fill = teacher ? e.color : '#fff', stroke = teacher ? e.color : '#222';
   const str = String(e.no);
@@ -300,7 +300,9 @@ function circleMarkup(P, e, p, cur, o, g) {
   let sel = false;
   if (o.interactive && o.sel && o.sel.eid === e.id) sel = o.history ? (o.sel.pid ? o.sel.pid === p.id : cur) : cur;
   const x = f2(p.x), y = f2(p.y);
-  let s = `<g class="ent ${cur ? 'cur' : 'hist'}"${o.interactive ? ` data-eid="${e.id}" data-pid="${p.id}"` : ''}${cur ? '' : ' opacity="0.5"'}>`;
+  if (future) sel = false;
+  let s = `<g class="ent ${future ? 'future' : cur ? 'cur' : 'hist'}"${o.interactive ? ` data-eid="${e.id}" data-pid="${p.id}"` : ''}${future ? ' opacity="0.35"' : cur ? '' : ' opacity="0.5"'}>`;
+  if (future) s += `<circle cx="${f2(p.x)}" cy="${f2(p.y)}" r="${f2(g.r * 1.35 + g.sw)}" fill="none" stroke="#555" stroke-width="${f2(Math.max(g.sw, 0.2))}" stroke-dasharray="${f2(g.r * 0.35)} ${f2(g.r * 0.25)}"/>`;
   if (sel) s += `<circle cx="${x}" cy="${y}" r="${f2(g.r * 1.45 + g.sw)}" fill="none" stroke="#ff9800" stroke-width="${f2(Math.max(g.sw * 1.3, 0.25))}" stroke-dasharray="${f2(g.r * 0.5)} ${f2(g.r * 0.3)}"/>`;
   if (g.hitR) s += `<circle cx="${x}" cy="${y}" r="${f2(g.hitR)}" fill="transparent"/>`;
   s += `<circle cx="${x}" cy="${y}" r="${f2(g.r)}" fill="${fill}" stroke="${stroke}" stroke-width="${f2(g.sw)}"/>`;
@@ -360,6 +362,8 @@ function dynMarkup(P, o) {
         const cur = i === list.length - 1;
         (cur ? symC : symH).push(circleMarkup(P, e, p, cur, o, g));
       });
+      // 記録モードで、いまの時刻がその人の最初の記録より前のとき：最初の位置を点線の薄い丸で出す（ドラッグでいまの時刻の位置を記録できる）
+      if (!o.history && !list.length && o.interactive && e.pts.length) symH.push(circleMarkup(P, e, e.pts[0], false, o, g, true));
     }
     if (o.circles && teacher && P.kids && P.kids.length) {
       const gs = kidGroups(P, e.id), use = [];
